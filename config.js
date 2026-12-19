@@ -3,6 +3,6 @@
 // your data is protected by your password and the row-level security rules in schema.sql.
 // NEVER put the SECRET key (sb_secret_…) here — it belongs only in your private backup repository's secrets.
 window.TJ_CONFIG = {
-  supabaseUrl: 'https://supabase.com/dashboard/project/qvtpguzkvjeblmzupphp,
+  supabaseUrl: 'https://qvtpguzkvjeblmzupphp.supabase.co',
   supabaseAnonKey: 'sb_publishable_S3EITwy6cHjQ_gA4D-8MgQ_5TPuOT-8'
 };
