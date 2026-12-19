@@ -142,7 +142,7 @@ function status() {
     txt = S.ready ? 'Your cloud · saved' : 'Loading your data…'; c = S.ready ? 'pill ok' : 'pill';
     if (S.slow && !S.ready) ban = `<div class="b">Your data hasn't arrived yet. Editing is paused until it loads so nothing is overwritten.</div>`;
     if (S.err) { txt = 'Connection problem'; c = 'pill bad'; ban = `<div class="b bad">The connection to your database failed (${esc(S.err)}). Check your internet connection and reload. Your saved data is safe in your database and nightly backups.</div>`; }
-    if (BE && !$('#bOut')) { const bo = document.createElement('button'); bo.className = 'btn sm'; bo.id = 'bOut'; bo.textContent = 'Sign out'; bo.title = BE.email; bo.onclick = () => BE.signOut(); $('#bSettings').after(bo); }
+    if (BE && !$('#bOut')) { const bo = document.createElement('button'); bo.className = 'sbtn'; bo.id = 'bOut'; bo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Sign out</span>'; bo.title = BE.email; bo.onclick = () => BE.signOut(); $('#bSettings').after(bo); }
   } else if (S.mode === 'cloud') {
     txt = S.ready ? 'Private cloud storage · saved' : 'Loading private storage…'; c = S.ready ? 'pill ok' : 'pill';
     if (S.slow && !S.ready) ban = `<div class="b">Your stored data hasn't arrived yet. Editing is paused until it loads so nothing is overwritten.</div>`;
@@ -172,7 +172,8 @@ const UI = {
   view: 'overview', date: tdy, month: C.parse(tdy).m, week: C.mondayOf(tdy), cal: 'year',
   drafts: new Map(), open: new Set(), maPeriod: 0, maInst: new Set(), maCand: new Set(), acct: null, psPeriod: C.parse(tdy).m,
   ds: (() => { try { const v = localStorage.getItem('tj.ds'); return RTL[v] ? v : 'live'; } catch { return 'live'; } })(),
-  myYears: null, myMonth: C.parse(tdy).m, myMeasure: 'actual', myTypes: false
+  myYears: null, myMonth: C.parse(tdy).m, myMeasure: 'actual', myTypes: false,
+  ovp: (() => { try { return localStorage.getItem('tj.ovp') === 'year' ? 'year' : 'month'; } catch { return 'month'; } })()
 };
 function setYear(y) {
   y = Math.floor(+y); if (!(y >= 1990 && y <= 2200) || y === YEAR) return;
@@ -230,7 +231,8 @@ const THEMES = {
   emerald: { name: 'Deep Emerald', feel: 'Composed, premium, focused', bg: '#0b0f0d', p1: '#111714', p2: '#17201b', p3: '#1f2a24', line: '#27342d', ink: '#e3ebe6', mut: '#8b9b91', dim: '#5d6c63', acc: '#4c9a80', acc2: '#2c6653', acc3: '#b1c0a2', fund: '#d4b06a', deep: '#080b09', series: ['#4c9a80', '#d4b06a', '#b1c0a2', '#8fa3c9', '#c9a08f', '#7fb3b8'] },
   arctic: { name: 'Arctic Blue', feel: 'Clean, analytical, precise', bg: '#0a0e15', p1: '#10161f', p2: '#161d29', p3: '#1e2734', line: '#253141', ink: '#e4eaf2', mut: '#8896a9', dim: '#5a677a', acc: '#8cc3e6', acc2: '#3b6a8f', acc3: '#7f97ae', fund: '#d4b06a', deep: '#070a10', series: ['#8cc3e6', '#d4b06a', '#7f97ae', '#b39bd6', '#7fc4b4', '#d69b8c'] },
   burgundy: { name: 'Burgundy & Rose', feel: 'Sophisticated, unconventional, personal', bg: '#110d0e', p1: '#181314', p2: '#1f191a', p3: '#2a2123', line: '#34292b', ink: '#eee5e6', mut: '#a18f93', dim: '#706064', acc: '#b06a77', acc2: '#7a3d4a', acc3: '#d8aeb5', fund: '#d4b06a', deep: '#0c0909', series: ['#b06a77', '#d4b06a', '#d8aeb5', '#8fa6c4', '#9fb89a', '#c4a88f'] },
-  amber: { name: 'Graphite & Amber', feel: 'Understated, luxurious, distinctive', bg: '#0f0f0e', p1: '#161615', p2: '#1c1c1a', p3: '#252522', line: '#2f2f2b', ink: '#ece9e3', mut: '#9b968b', dim: '#68645c', acc: '#c09a63', acc2: '#7e6338', acc3: '#e2d4b4', fund: '#a99bd6', deep: '#0b0b0a', series: ['#c09a63', '#a99bd6', '#e2d4b4', '#7fa9c4', '#9fb89a', '#c48f8f'] }
+  amber: { name: 'Graphite & Amber', feel: 'Understated, luxurious, distinctive', bg: '#0f0f0e', p1: '#161615', p2: '#1c1c1a', p3: '#252522', line: '#2f2f2b', ink: '#ece9e3', mut: '#9b968b', dim: '#68645c', acc: '#c09a63', acc2: '#7e6338', acc3: '#e2d4b4', fund: '#a99bd6', deep: '#0b0b0a', series: ['#c09a63', '#a99bd6', '#e2d4b4', '#7fa9c4', '#9fb89a', '#c48f8f'] },
+  light: { name: 'Daylight', feel: 'Clean, bright, easy on paper-white screens', light: true, bg: '#f4f5f9', p1: '#ffffff', p2: '#f5f6fa', p3: '#e9ebf2', line: '#e2e5ed', ink: '#191d27', mut: '#5d6576', dim: '#8a91a0', acc: '#6656d6', acc2: '#5546c4', acc3: '#7d70dc', fund: '#b08a2e', deep: '#eceef4', series: ['#6656d6', '#c9962e', '#3f9fc4', '#c0569a', '#3aa58a', '#e07a5f'] }
 };
 let THEME = 'classic';
 function applyTheme(key, persist, quiet) {
@@ -238,6 +240,7 @@ function applyTheme(key, persist, quiet) {
   const r = document.documentElement.style;
   ['bg', 'p1', 'p2', 'p3', 'line', 'ink', 'mut', 'dim', 'acc', 'acc2', 'acc3', 'fund', 'deep'].forEach(k => r.setProperty('--' + k, t[k]));
   const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = t.bg;
+  document.documentElement.classList.toggle('light', !!t.light); r.colorScheme = t.light ? 'light' : 'dark';
   Object.assign(COL, { acc: t.acc, mut: t.mut, grid: t.line, model: t.acc3, emo: t.acc3 });
   ACOL.splice(0, ACOL.length, ...t.series);
   if (window.Chart) { Chart.defaults.color = t.mut; Chart.defaults.borderColor = t.line; }
@@ -331,6 +334,7 @@ function render() {
   if (UI.view === 'journal' && editingFocus()) { deferred = true; return; }
   status(); buildCache(); destroyCharts();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + UI.view));
+  const pt = $('#pgTitle'); if (pt) pt.textContent = TITLES[UI.view] || ''; document.body.classList.remove('navopen');
   const main = $('#main');
   if (!S.ready) { main.innerHTML = '<div class="empty">Loading your journal…</div>'; return; }
   const fn = { overview: vOverview, calendar: vCalendar, journal: vJournal, weekly: vWeekly, monthly: vMonthly, model: vModel, psychology: vPsych, accounts: vAccounts, payouts: vPayouts, achievements: () => window.TJX ? window.TJX.view() : '<div class="empty">Loading…</div>', yearly: vYearly, multiyear: vMulti }[UI.view];
@@ -341,6 +345,7 @@ function render() {
   snapshotHot();
 }
 const postRender = [];
+const TITLES = { overview: 'Dashboard', calendar: 'Calendar', journal: 'Daily Journal', weekly: 'Weekly Analysis', monthly: 'Monthly Analysis', model: 'Model Analytics', psychology: 'Psychology', accounts: 'Account Tracker', payouts: 'Payouts', achievements: 'Achievements', yearly: 'Yearly Report', multiyear: 'Multi-Year' };
 function dsHint() {
   if (!S.ready || ['accounts', 'payouts', 'achievements', 'multiyear'].includes(UI.view) || G.trades.length) return '';
   const counts = RTYPES.filter(([k]) => k !== UI.ds).map(([k, l]) => [k, l, G.yearAll.filter(t => rtype(t) === k).length]).filter(x => x[2]);
@@ -349,28 +354,133 @@ function dsHint() {
 }
 const after = f => postRender.push(f);
 
-/* ================= OVERVIEW ================= */
+/* ================= OVERVIEW (dashboard) ================= */
+// Ring gauge. The drawing is clamped to 0–100%; the number shown beside it never is.
+function ring(pct, color) {
+  const w = fin(pct) ? Math.max(0, Math.min(100, pct)) : 0, L = 2 * Math.PI * 26;
+  return `<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--p3)" stroke-width="7"/>${w > 0 ? `<circle cx="32" cy="32" r="26" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(w / 100 * L).toFixed(2)} ${L.toFixed(2)}" transform="rotate(-90 32 32)"/>` : ''}</svg>`;
+}
+// Half-donut split into wins / breakeven / losses.
+function semi(w, be, l) {
+  const tot = w + be + l, L = Math.PI * 40, d = 'M8 48 A40 40 0 0 1 88 48';
+  const seg = (from, len, col) => len > 0 ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="9" stroke-dasharray="0 ${(from * L).toFixed(2)} ${(len * L).toFixed(2)} ${(L + 2).toFixed(2)}"/>` : '';
+  const fw = tot ? w / tot : 0, fb = tot ? be / tot : 0, fl = tot ? l / tot : 0;
+  return `<svg class="semi" viewBox="0 0 96 56" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--p3)" stroke-width="9"/>${seg(0, fw, 'var(--pos)')}${seg(fw, fb, 'var(--flat)')}${seg(fw + fb, fl, 'var(--neg)')}</svg>`;
+}
+function stat(label, value, gauge, sub, n) {
+  return `<div class="stat"><div class="l">${label}${n ? `<span class="n">${n}</span>` : ''}</div><div class="strow"><div class="v">${value}</div>${gauge || ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+}
+const mini = (l, v, s) => `<div class="mini"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+
+/* Performance score: each available axis is scored 0–100 from your own records, and the score is their average.
+   An axis without data is left out (never counted as zero). Needs at least 5 executed trades with an actual R. */
+const SCORE_MIN = 5;
+function perfScore(s) {
+  const cap = (v, m) => Math.max(0, Math.min(100, v / m * 100));
+  const ratio = s.avgWin !== null && s.avgLoss !== null ? s.avgWin / Math.abs(s.avgLoss) : s.avgWin !== null && s.wins ? Infinity : null;
+  const axes = [
+    { l: 'Win %', v: s.winRate, show: fP(s.winRate) },
+    { l: 'Profit factor', v: s.profitFactor === Infinity ? 100 : fin(s.profitFactor) ? cap(s.profitFactor, 3) : null, show: fPF(s.profitFactor) },
+    { l: 'Win/loss ratio', v: ratio === Infinity ? 100 : fin(ratio) ? cap(ratio, 3) : null, show: ratio === Infinity ? '∞' : fin(ratio) ? ratio.toFixed(2) : '—' },
+    { l: 'Rule adherence', v: s.ruleAdherence, show: fP(s.ruleAdherence) },
+    { l: 'Efficiency', v: fin(s.efficiency) ? Math.max(0, Math.min(100, s.efficiency)) : null, show: fP(s.efficiency) },
+    { l: 'Risk consistency', v: s.riskConsistency, show: fP(s.riskConsistency) }
+  ];
+  const have = axes.filter(a => fin(a.v));
+  const ok = s.actualCount >= SCORE_MIN && have.length >= 3;
+  return { axes, have, ok, score: ok ? have.reduce((m, a) => m + a.v, 0) / have.length : null };
+}
+function scoreCard(s) {
+  const P = perfScore(s);
+  let h = `<div class="panel"><div class="ttl"><h2>Performance score</h2><button class="linkb note" data-act="method">How it's scored</button></div>`;
+  if (!P.ok) return h + `<div class="empty">Needs at least ${SCORE_MIN} executed trades with an actual R in this period (now ${s.actualCount}).</div></div>`;
+  after(() => chart('ovRad', { type: 'radar', data: { labels: P.have.map(a => a.l), datasets: [{ data: P.have.map(a => +a.v.toFixed(1)), backgroundColor: hexA(COL.acc, .22), borderColor: COL.acc, borderWidth: 2, pointRadius: 3, pointBackgroundColor: COL.acc }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${P.have[c.dataIndex].show} → ${c.raw}/100` } } }, scales: { r: { min: 0, max: 100, ticks: { display: false, stepSize: 25 }, grid: { color: COL.grid }, angleLines: { color: COL.grid }, pointLabels: { color: COL.mut, font: { size: 11 } } } } } }));
+  return h + `<div class="ch rad"><canvas id="ovRad"></canvas></div>
+    <div class="score"><div class="big">${P.score.toFixed(0)}<small> / 100</small></div><div class="sbar"><b style="left:${P.score}%"></b></div></div>
+    <div class="axes">${P.axes.map(a => `<div><span>${a.l}</span><b>${a.show}</b></div>`).join('')}</div>
+    ${P.have.length < P.axes.length ? `<p class="note">Not scored (no data yet): ${P.axes.filter(a => !fin(a.v)).map(a => a.l).join(', ')}.</p>` : ''}</div>`;
+}
+function equityCard(a, b, ts, seq) {
+  const last = ts.reduce((m, t) => t.date > m ? t.date : m, a);
+  const dates = C.range(a, last > a ? last : b), byD = C.groupBy(ts, t => t.date);
+  let cm = 0, ca = 0, peak = 0; const M = [], A2 = [], D = [];
+  for (const d of dates) { const s = C.stats(byD.get(d) || []); cm += s.modelR; ca += s.actualR; peak = Math.max(peak, ca); M.push(+cm.toFixed(4)); A2.push(+ca.toFixed(4)); D.push(+(ca - peak).toFixed(4)); }
+  after(() => {
+    chart('ovEq', lineCfg(dates.map(shortDate), [
+      { label: 'Actual', data: A2, borderColor: COL.acc, fill: { target: 'origin', above: hexA(COL.pos, .16), below: hexA(COL.neg, .16) } },
+      { label: 'Model', data: M, borderColor: COL.model, borderDash: [5, 4], borderWidth: 1.5 }]));
+    const dd = lineCfg(dates.map(shortDate), [{ label: 'Drawdown', data: D, borderColor: COL.neg, borderWidth: 1.5, fill: { target: 'origin', below: hexA(COL.neg, .22) } }],
+      { ticks: { callback: v => (v > 0 ? '+' : '') + v + 'R', maxTicksLimit: 3 } });
+    dd.options.plugins = { legend: { display: false } }; dd.options.scales.x.ticks = { display: false };
+    chart('ovDD', dd);
+  });
+  return `<div class="panel"><div class="ttl"><h2>Equity curve — cumulative R</h2><span class="note">Actual ${fR(ca)} · model ${fR(cm)} · max drawdown <span class="neg">${seq.maxDrawdownR ? fR(-seq.maxDrawdownR) : '0.00R'}</span></span></div>
+    <div class="ch lg"><canvas id="ovEq"></canvas></div><div class="note" style="margin-top:8px">Drawdown from peak (R)</div><div class="ch dd"><canvas id="ovDD"></canvas></div></div>`;
+}
+function dashCal(m) {
+  const [a] = monthRange(m), lead = (C.dow(a) + 6) % 7, cells = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let d = 1; d <= C.daysInMonth(YEAR, m); d++) cells.push(C.ymd(YEAR, m, d));
+  while (cells.length % 7) cells.push(null);
+  let h = `<div class="dcal">${MON1.map(x => `<div class="dch">${x}</div>`).join('')}<div class="dch wk">Week</div>`;
+  for (let i = 0, wn = 1; i < cells.length; i += 7, wn++) {
+    const wk = cells.slice(i, i + 7);
+    for (const ds of wk) {
+      if (!ds) { h += '<div class="dc pad"></div>'; continue; }
+      const di = dayInfo(ds), x = di.s, day = +ds.slice(8);
+      let body = '';
+      if (di.state === 'traded') body = `<b class="${tone(x.actualR)}">${x.actualCount ? fR(x.actualR, 1) : '—'}</b><small>${x.executed ? `${x.executed} trade${x.executed > 1 ? 's' : ''}` : (x.valid ? `${x.valid} setup${x.valid === 1 ? '' : 's'}` : 'No valid setup')}</small>`;
+      else if (di.state === 'none') body = '<small>No setups</small>';
+      const tip = di.state === 'traded' ? `${longDate(ds)} · actual ${fR(x.actualR)} · model ${fR(x.modelR)} · ${x.executed} executed · ${x.missed} missed` : `${longDate(ds)} · ${di.state === 'none' ? 'no valid setups' : 'not logged'}`;
+      h += `<button class="dc ${di.tn}${ds === today() ? ' td' : ''}" data-act="goday" data-d="${ds}" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="dd">${day}</span>${di.flag ? '<i></i>' : ''}${body}</button>`;
+    }
+    const days = wk.filter(Boolean), ws = C.stats(days.flatMap(d => G.byDate.get(d) || []));
+    h += `<div class="dcw"><span>Week ${wn}</span><b class="${tone(ws.actualR)}">${ws.actualCount ? fR(ws.actualR, 1) : '—'}</b><small>${ws.dayCount} day${ws.dayCount === 1 ? '' : 's'} · ${ws.executed} exec</small></div>`;
+  }
+  return h + '</div>';
+}
+function yearTiles() {
+  return `<div class="mtiles">${MONTHS.map((n, i) => { const [a, b] = monthRange(i + 1), s = C.stats(inRange(a, b));
+    return `<button class="mtile ${s.actualCount ? tone(s.actualR) : ''}" data-act="ovm" data-m="${i + 1}"><span>${n}</span><b class="${tone(s.actualR)}">${s.actualCount ? fR(s.actualR, 1) : '—'}</b><small>${s.executed} exec · ${s.winRate === null ? 'no W/L' : fP(s.winRate, 0) + ' win'}</small></button>`; }).join('')}</div>`;
+}
+function recentTrades(ts) {
+  const ord = G.c.candles, rows = ts.slice().sort((x, y) => (y.date.localeCompare(x.date)) || (ord.indexOf(y.candle) - ord.indexOf(x.candle))).slice(0, 8);
+  if (!rows.length) return '<p class="muted">No entries in this period.</p>';
+  return `<div class="rt">${rows.map(t => `<button class="rtr" data-act="goday" data-d="${t.date}"><span class="d">${esc(shortDate(t.date))}</span><span>${esc(t.instrument)} <span class="mut">${esc(t.candle)}</span></span>${stBadge(C.status(t))}<span class="r ${tone(C.actualR(t))}">${t.executed ? fR(C.actualR(t)) : ''}</span></button>`).join('')}</div>`;
+}
 function vOverview() {
-  const m = UI.month, [a, b] = monthRange(m), ts = inRange(a, b), s = C.stats(ts);
+  const yr = UI.ovp === 'year', m = UI.month, [a, b] = yr ? [Y0, Y1] : monthRange(m), ts = inRange(a, b), s = C.stats(ts), seq = C.sequence(ts, G.c.candles);
   const effColor = !fin(s.efficiency) ? 'var(--flat)' : s.efficiency >= 0 ? 'var(--acc)' : 'var(--neg)';
-  let h = `<div class="hd"><h2>${MONTHS[m - 1]} ${YEAR} overview</h2>${ymNav(m, 'om')}
-    <div class="sub">${s.dayCount} logged trading day${s.dayCount === 1 ? '' : 's'} · ${s.valid} valid setups · today is ${esc(longDate(today()))}</div></div>`;
+  const per = yr ? String(YEAR) : `${MONTHS[m - 1]} ${YEAR}`;
+  const nav = yr ? `<div class="seln"><button class="btn sm" data-act="yr" data-d="-1" ${YEAR <= firstYear() ? 'disabled' : ''} aria-label="Previous year">‹</button>${yearSelect('pick-year')}<button class="btn sm" data-act="yr" data-d="1" aria-label="Next year">›</button></div>` : ymNav(m, 'om');
+  let h = `<div class="hd"><h2>${per}</h2><div class="seg">${[['month', 'Month'], ['year', 'Year']].map(([k, l]) => `<button class="btn sm ${UI.ovp === k ? 'pri' : ''}" data-act="ovp" data-m="${k}">${l}</button>`).join('')}</div>${nav}
+    <div class="sub">${s.dayCount} logged trading day${s.dayCount === 1 ? '' : 's'} · ${s.valid} valid setups · ${esc(RTL[UI.ds])} records · today is ${esc(longDate(today()))}</div></div>`;
   if (!G.trades.length) h += `<div class="empty" style="margin-bottom:14px">No trades logged yet. Open the <a href="#journal" style="color:var(--acc)">Daily Journal</a> to record your first day${G.accounts.length ? '' : ', and set up your four prop accounts in the <a href="#accounts" style="color:var(--acc)">Account Tracker</a>'}.</div>`;
-  h += `<div class="kpis">
-    ${kpi('Model vs actual R', `<span class="${tone(s.actualR)}">${fR(s.actualR)}</span> <span class="mut" style="font-size:14px">of ${fR(s.modelR)}</span>`, 'Captured of model-generated', duo([['Model', s.modelR, fR], ['Actual', s.actualR, fR], ['Gap', -s.gapR, v => fR(-v)]]), 'big')}
-    ${kpi('Execution efficiency', fP(s.efficiency), 'Actual ÷ model R × 100 · comparative, uncapped', meter(s.efficiency, effColor))}
-    ${kpi('Executed trades', s.executed, `${s.taken} on-model · ${s.offModel} off-model`)}
-    ${kpi('Win rate', fP(s.winRate), `${s.wins}W · ${s.losses}L · ${s.be} BE`, meter(s.winRate, 'var(--pos)'))}
-    ${kpi('Avg winning R', `<span class="pos">${fR(s.avgWin)}</span>`, `Avg losing <span class="neg">${fR(s.avgLoss)}</span>`)}
-    ${kpi('Profit factor', fPF(s.profitFactor), 'Gross win R ÷ gross loss R')}
-    ${kpi('Missed valid setups', `<span class="${s.missed ? 'warn' : ''}">${s.missed}</span>`, `Net model R missed ${fR(s.missedR)}`)}
-    ${kpi('Rule adherence', fP(s.ruleAdherence), 'Executed trades without rule-break, FOMO or impulsive tags', meter(s.ruleAdherence, 'var(--acc)'))}
+  const usd = UI.ds === 'live' ? C.dollars(ts) : null;
+  const ratio = s.avgWin !== null && s.avgLoss !== null ? s.avgWin / Math.abs(s.avgLoss) : null;
+  const pfShare = s.grossWin + s.grossLoss > 0 ? s.grossWin / (s.grossWin + s.grossLoss) * 100 : null;
+  h += `<div class="stats">
+    ${stat('Net actual R', `<span class="${tone(s.actualR)}">${fR(s.actualR)}</span>`, '', `Model ${fR(s.modelR)} · gap ${fR(s.gapR)}${usd && usd.count ? ` · <span class="${tone(usd.sum)}">${fUsd(usd.sum)}</span>` : ''}`, `${s.actualCount} trades`)}
+    ${stat('Win rate', fP(s.winRate), semi(s.wins, s.be, s.losses), `<span class="wlb"><b class="pos">${s.wins}W</b><b class="mut">${s.be} BE</b><b class="neg">${s.losses}L</b></span>`)}
+    ${stat('Profit factor', fPF(s.profitFactor), ring(pfShare, s.profitFactor !== null && s.profitFactor < 1 ? 'var(--neg)' : 'var(--pos)'), 'Gross win R ÷ gross loss R')}
+    ${stat('Avg win / avg loss', ratio === null ? '—' : ratio.toFixed(2), '', `<span class="pos">${fR(s.avgWin)}</span> / <span class="neg">${fR(s.avgLoss)}</span>${s.avgWin !== null && s.avgLoss !== null ? `<div class="splitbar"><i style="width:${s.avgWin / (s.avgWin + Math.abs(s.avgLoss)) * 100}%;background:var(--pos)"></i><i style="flex:1;background:var(--neg)"></i></div>` : ''}`)}
+    ${stat('Execution efficiency', fP(s.efficiency), ring(s.efficiency, effColor), 'Actual ÷ model R · uncapped')}
+  </div>
+  <div class="minis">
+    ${mini('Model vs actual', `<span class="${tone(s.actualR)}">${fR(s.actualR)}</span> <span class="mut" style="font-size:13px">of ${fR(s.modelR)}</span>`, 'Captured of model-generated')}
+    ${mini('Executed trades', s.executed, `${s.taken} on-model · ${s.offModel} off-model`)}
+    ${mini('Missed valid setups', `<span class="${s.missed ? 'warn' : ''}">${s.missed}</span>`, `Model R missed ${fR(s.missedR)}`)}
+    ${mini('Rule adherence', fP(s.ruleAdherence), 'Without rule-break tags')}
+    ${mini('Max drawdown', `<span class="${seq.maxDrawdownR ? 'neg' : ''}">${seq.maxDrawdownR ? fR(-seq.maxDrawdownR) : '0.00R'}</span>`, 'Peak-to-trough, actual R')}
+    ${mini('Streaks', `<span class="pos">${seq.maxWinStreak}W</span> · <span class="neg">${seq.maxLossStreak}L</span>`, 'Longest winning / losing run')}
   </div>${missingNote(s)}`;
-  h += `<div class="grid g2 sec">
-    <div class="panel"><h2 style="font-size:14px;margin-bottom:8px">Cumulative R — model vs actual</h2><div class="ch"><canvas id="ovCum"></canvas></div></div>
-    <div class="panel"><h2 style="font-size:14px;margin-bottom:8px">Where the gap came from (R)</h2>${leakBars(s)}</div></div>`;
+  h += `<div class="dash2">${scoreCard(s)}${equityCard(a, b, ts, seq)}</div>`;
+  h += `<div class="dash3"><div class="panel"><div class="ttl"><h2>${yr ? `Months of ${YEAR}` : `${MONTHS[m - 1]} calendar`}</h2>${yr ? '' : '<button class="linkb note" data-act="gocal">Open full calendar</button>'}</div>${yr ? yearTiles() : dashCal(m)}
+      ${yr ? '' : '<div class="legend note" style="margin-top:10px"><span class="sw pos"></span>Profitable <span class="sw neg"></span>Losing <span class="sw flat"></span>No captured R <span class="sw none"></span>No valid setups <span class="dot"></span>Missed setup or mistake</div>'}</div>
+    <div style="display:flex;flex-direction:column;gap:14px"><div class="panel"><div class="ttl"><h2>Recent entries</h2></div>${recentTrades(ts)}</div>
+    <div class="panel"><div class="ttl"><h2>Where the gap came from (R)</h2></div>${leakBars(s)}</div></div></div>`;
   h += accountStrip();
-  after(() => cumChart('ovCum', a, b, ts));
   return h;
 }
 function leakBars(s) {
@@ -431,20 +541,29 @@ function calYear() {
 }
 function calMonth(m) {
   const [a, b] = monthRange(m), lead = (C.dow(a) + 6) % 7, s = C.stats(inRange(a, b));
-  let cells = '<div class="mc pad"></div>'.repeat(lead);
-  for (let d = 1; d <= C.daysInMonth(YEAR, m); d++) {
-    const ds = C.ymd(YEAR, m, d), di = dayInfo(ds), x = di.s;
-    let body = '';
-    if (di.state === 'traded') {
-      const tags = [...new Set(di.ts.flatMap(t => C.patterns(t)))];
-      body = `<div class="mcr ${tone(x.actualR)}">${x.actualCount ? fR(x.actualR) : '<span class="mut">no exec</span>'}</div>
-        <div class="mcl">Model <b class="${tone(x.modelR)}">${fR(x.modelR)}</b></div>
-        <div class="mcl">${x.valid} valid · ${x.executed} exec${x.missed ? ` · <b class="warn">${x.missed} missed</b>` : ''}</div>
-        <div class="mct">${tags.map(k => { const p = C.PAT[k]; return `<span class="chip ${p.good ? 'g' : p.neutral ? '' : p.kind === 'emotion' ? 'e' : 'w'}" title="${esc(p.l)}">${esc(p.s)}</span>`; }).join('')}</div>`;
-    } else if (di.state === 'none') body = '<div class="mcl mut">No valid setups</div>';
-    cells += `<button class="mc ${di.tn}${ds === today() ? ' td' : ''}" data-act="goday" data-d="${ds}"><div class="mcd"><span>${d}</span>${di.flag ? '<i></i>' : ''}</div>${body}</button>`;
+  const list = []; for (let i = 0; i < lead; i++) list.push(null);
+  for (let d = 1; d <= C.daysInMonth(YEAR, m); d++) list.push(C.ymd(YEAR, m, d));
+  while (list.length % 7) list.push(null);
+  let cells = '';
+  for (let i = 0, wn = 1; i < list.length; i += 7, wn++) {
+    const wk = list.slice(i, i + 7);
+    for (const ds of wk) {
+      if (!ds) { cells += '<div class="mc pad"></div>'; continue; }
+      const d = +ds.slice(8), di = dayInfo(ds), x = di.s;
+      let body = '';
+      if (di.state === 'traded') {
+        const tags = [...new Set(di.ts.flatMap(t => C.patterns(t)))];
+        body = `<div class="mcr ${tone(x.actualR)}">${x.actualCount ? fR(x.actualR) : '<span class="mut">no exec</span>'}</div>
+          <div class="mcl">Model <b class="${tone(x.modelR)}">${fR(x.modelR)}</b></div>
+          <div class="mcl">${x.valid} valid · ${x.executed} exec${x.missed ? ` · <b class="warn">${x.missed} missed</b>` : ''}</div>
+          <div class="mct">${tags.map(k => { const p = C.PAT[k]; return `<span class="chip ${p.good ? 'g' : p.neutral ? '' : p.kind === 'emotion' ? 'e' : 'w'}" title="${esc(p.l)}">${esc(p.s)}</span>`; }).join('')}</div>`;
+      } else if (di.state === 'none') body = '<div class="mcl mut">No valid setups</div>';
+      cells += `<button class="mc ${di.tn}${ds === today() ? ' td' : ''}" data-act="goday" data-d="${ds}"><div class="mcd"><span>${d}</span>${di.flag ? '<i></i>' : ''}</div>${body}</button>`;
+    }
+    const ws = C.stats(wk.filter(Boolean).flatMap(d => G.byDate.get(d) || []));
+    cells += `<div class="mwk"><span>Week ${wn}</span><b class="${tone(ws.actualR)}">${ws.actualCount ? fR(ws.actualR) : '—'}</b><span>Model ${fR(ws.modelR)}</span><span>${ws.dayCount} day${ws.dayCount === 1 ? '' : 's'} · ${ws.executed} exec</span></div>`;
   }
-  return `<div class="mgrid">${MON1.map(x => `<div class="mh">${x}</div>`).join('')}${cells}</div>
+  return `<div class="mgrid wk">${MON1.map(x => `<div class="mh">${x}</div>`).join('')}<div class="mh wk">Week</div>${cells}</div>
     <div class="kpis sec">${kpi('Month actual R', `<span class="${tone(s.actualR)}">${fR(s.actualR)}</span>`)}${kpi('Month model R', fR(s.modelR))}${kpi('Valid setups', s.valid)}${kpi('Executed', s.executed)}${kpi('Missed', s.missed)}${kpi('Efficiency', fP(s.efficiency))}</div>
     <p class="note">Emotions: ${C.EMOTIONS.map(t => `<b>${t.s}</b> ${esc(t.l)}`).join(' · ')}<br>Execution: ${C.STRUGGLES.map(t => `<b>${t.s}</b> ${esc(t.l)}`).join(' · ')}</p>`;
 }
@@ -1084,7 +1203,7 @@ function themeDlg() {
       <div class="cd" style="background:${t.p1};border:1px solid ${t.line}"><i style="background:${t.acc};height:60%"></i><i style="background:${t.acc3};height:85%"></i><i style="background:#2fbf7f;height:45%"></i><i style="background:#e5555f;height:30%"></i><i style="background:${t.acc};height:72%"></i></div></div></div>
     <div><strong>${esc(t.name)}</strong>${THEME === k ? ' <span class="chip b">Active</span>' : ''}<div class="note">${esc(t.feel)}</div></div>
     <div class="thsw">${[t.bg, t.p1, t.p3, t.acc, t.acc3, t.ink].map(c => `<span style="background:${c}" title="${c}"></span>`).join('')}</div></button>`;
-  openDlg('Appearance', `<p class="note" style="margin-top:0">Pick a palette. It applies instantly and is saved with your journal, so it stays active on any device. Profit green, loss red, neutral grey and warning amber stay the same in every theme.</p>
+  openDlg('Appearance', `<p class="note" style="margin-top:0">Pick a palette: six dark themes and one light theme. It applies instantly and is saved with your journal, so it stays active on any device. Profit green, loss red, neutral grey and warning amber stay the same in every theme.</p>
     <div class="thg">${Object.entries(THEMES).map(card).join('')}</div>`);
 }
 function settingsDlg() {
@@ -1266,6 +1385,7 @@ function methodDlg() {
     <p><b>Missing values.</b> A blank model R, actual R or dollar P/L is never treated as zero: it is excluded from totals and flagged.</p>
     <p><b>Accounts.</b> Balance = latest balance update on or before the date + dollar P/L of allocated trades dated after it (or account size if there is no update). P/L = balance − account size. Drawdown = balance − phase start balance when negative. Progress = (balance − phase start) ÷ (phase start × target %). Remaining = phase start × (1 + target %) − balance. Account win rate and net R use only trades allocated to that account.</p>
     <p><b>Dollar gap.</b> (model R − actual R) × that allocation's risk per 1R (or the account's default risk). Missed setups are estimated at each active account's default risk and labelled as estimates.</p>
+    <p><b>Performance score</b> (Dashboard) = average of the available axes, each scored 0–100 from your own records: win % as is; profit factor ÷ 3 (3.0 or more = 100); average win ÷ average loss ÷ 3 (3.0 or more = 100); rule adherence as is; execution efficiency clamped to 0–100; risk-management consistency as is. An axis with no data is left out, never counted as zero. Shown only with at least 5 executed trades with an actual R and at least 3 scored axes. It summarises consistency, it doesn't predict results.</p>
     <p><b>Max drawdown (R)</b> = largest peak-to-trough fall of cumulative actual R. Streaks count consecutive winning or losing executed trades in date and candle order; a breakeven ends a streak.</p>
     <p><b>Weeks</b> run Monday to Sunday. Every date is computed from the calendar itself, for any year: ${YEAR} has ${C.range(Y0, Y1).length} days and January 1 is a ${DOWS[C.dow(Y0)]}.</p>
     <p><b>Record types.</b> Live, backtest, forward-test and paper records are reported separately; every report shows one type at a time. Only live trades can be allocated to accounts, so balances, dollar P/L, dollar gaps and payouts come from live trades alone. Record types are compared side by side (in R only) only in Multi-Year → Compare record types.</p>
@@ -1402,6 +1522,7 @@ async function savePayout(id) {
 function go(view) { if (location.hash !== '#' + view) location.hash = view; else { UI.view = view; schedule(); } }
 function route() { const v = location.hash.slice(1); UI.view = VIEWS.includes(v) ? v : 'overview'; schedule(); }
 addEventListener('hashchange', route);
+$('#bMenu').onclick = () => document.body.classList.toggle('navopen'); $('#scrim').onclick = () => document.body.classList.remove('navopen');
 $('#bSettings').onclick = settingsDlg; $('#bTheme').onclick = themeDlg; $('#bData').onclick = dataDlg; $('#bMethod').onclick = methodDlg;
 
 document.addEventListener('click', async e => {
@@ -1422,6 +1543,10 @@ document.addEventListener('click', async e => {
       UI.week = nw; schedule(); break; }
     case 'yr': setYear(YEAR + +b.dataset.d); break;
     case 'cal': UI.cal = b.dataset.m; schedule(); break;
+    case 'method': methodDlg(); break;
+    case 'gocal': UI.cal = 'month'; go('calendar'); break;
+    case 'ovp': UI.ovp = b.dataset.m === 'year' ? 'year' : 'month'; try { localStorage.setItem('tj.ovp', UI.ovp); } catch {} schedule(); break;
+    case 'ovm': UI.month = +b.dataset.m; UI.ovp = 'month'; try { localStorage.setItem('tj.ovp', 'month'); } catch {} schedule(); break;
     case 'goday': if (setDate(b.dataset.d)) { closeDlg(); go('journal'); } break;
     case 'ds': setDs(b.dataset.v); break;
     case 'theme': applyTheme(b.dataset.k, true); themeDlg(); break;
